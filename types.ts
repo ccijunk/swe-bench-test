@@ -59,8 +59,8 @@ export interface InstanceResult {
   error?: string
   duration: number
   retries: number
-  /** Evaluation status from SWE-bench harness */
-  eval_status: "passed" | "failed" | "error" | "pending"
+  /** Evaluation status from SWE-bench harness (defaults to "pending" if not evaluated) */
+  eval_status?: "passed" | "failed" | "error" | "pending"
   /** Error from evaluation harness if eval_status is "error" */
   eval_error?: string
 }
@@ -91,15 +91,15 @@ export interface RunReport {
     error: number
     avgDuration: number
     /** Count of instances actually evaluated */
-    evaluated: number
+    evaluated?: number
     /** Count of instances that passed harness tests */
-    passed: number
+    passed?: number
     /** Count of instances that failed harness tests */
-    failed: number
+    failed?: number
     /** Count of instances with evaluation errors */
-    eval_error: number
+    eval_error?: number
     /** Pass rate percentage (passed / evaluated * 100) */
-    passRate: number
+    passRate?: number
   }
   results: InstanceResult[]
 }

@@ -55,6 +55,9 @@ bun swebench/index.ts \
 | `--resume` | `-r` | Resume directory | None |
 | `--instances` | `-i` | Specific instance IDs | None |
 | `--agent` | `-a` | Agent name | build |
+| `--evaluate` | | Run evaluation after patch generation | false |
+| `--evaluate-only` | | Run evaluation only on existing run | None |
+| `--eval-method` | | Evaluation method: python/docker | python |
 
 ## Datasets
 
@@ -82,12 +85,70 @@ swebench/results/2026-01-26-abc123/
 ├── predictions.jsonl   # SWE-bench standard format for evaluation
 ├── report.json         # Detailed statistics report
 ├── checkpoint.json     # Checkpoint for resumable runs
-└── logs/               # Per-instance logs
+├── logs/               # Per-instance logs
+├── evaluation.json     # (if --evaluate) Parsed evaluation results
+├── evaluation.log      # (if --evaluate) Raw harness output
+└── eval_logs/          # (if --evaluate) Per-instance eval logs
 ```
+
+### Report Fields
+
+The `report.json` contains both runner and evaluation statistics:
+
+| Field | Description |
+|-------|-------------|
+| `stats.patched` | Instances with non-empty patches generated |
+| `stats.evaluated` | Instances that went through evaluation harness |
+| `stats.passed` | Instances that passed benchmark tests |
+| `stats.failed` | Instances that failed benchmark tests |
+| `stats.passRate` | Pass rate percentage |
+
+**Note:** `patched` ≠ `passed`. A patch being generated does not guarantee it passes the benchmark tests. Only evaluation confirms correctness.
 
 ## Evaluation
 
-The generated `predictions.jsonl` can be evaluated using the official SWE-bench tools:
+The tool supports running the official SWE-bench evaluation harness after patch generation:
+
+### Evaluation Modes
+
+| Mode | Description |
+|------|-------------|
+| **Patch generation only** | Default behavior - generates `predictions.jsonl` with patches |
+| **--evaluate** | Runs patch generation, then invokes evaluation harness |
+| **--evaluate-only** | Runs evaluation harness on existing predictions (no patch generation) |
+
+### Running Evaluation
+
+```bash
+# Run patch generation + evaluation in one command
+bun swebench/index.ts \
+  --model anthropic/claude-sonnet-4-20250514 \
+  --limit 10 \
+  --evaluate
+
+# Re-run evaluation on existing predictions
+bun swebench/index.ts \
+  --evaluate-only ./swebench/results/2026-01-26-abc123
+
+# Use Docker for evaluation (if Python swe-bench not installed)
+bun swebench/index.ts \
+  --model anthropic/claude-sonnet-4-20250514 \
+  --evaluate \
+  --eval-method docker
+```
+
+### Evaluation Method
+
+| Method | Description |
+|--------|-------------|
+| `python` | Uses local `swebench` Python package (default, faster) |
+| `docker` | Uses official SWE-bench Docker container |
+
+If Python method fails (package not installed), automatically falls back to Docker.
+
+### Manual Evaluation (Alternative)
+
+The generated `predictions.jsonl` can also be evaluated manually:
 
 ```bash
 # Install swebench

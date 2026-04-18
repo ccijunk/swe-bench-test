@@ -52,12 +52,36 @@ docker run -e DASHSCOPE_API_KEY=sk-your-key \
   swebench-test
 ```
 
+### Evaluation Parameters
+
+```bash
+# Run with evaluation enabled
+docker run -e DASHSCOPE_API_KEY=sk-your-key \
+  -e MODEL=alibaba-cn/glm-5 \
+  -e EVALUATE=true \
+  swebench-test
+
+# Use Docker method for evaluation (nested Docker)
+docker run -e DASHSCOPE_API_KEY=sk-your-key \
+  -e MODEL=alibaba-cn/glm-5 \
+  -e EVALUATE=true \
+  -e EVAL_METHOD=docker \
+  swebench-test
+```
+
+| Environment Variable | Description | Default |
+|---------------------|-------------|---------|
+| `EVALUATE` | Run evaluation after patch generation | false |
+| `EVAL_METHOD` | Evaluation method: python/docker | python |
+
 ## Output
 
 Results are saved to:
-- `swebench/results/<run-id>/predictions.jsonl`
-- `swebench/results/<run-id>/report.json`
-- `swebench/results/<run-id>/logs/`
+- `swebench/results/<run-id>/predictions.jsonl` - Generated patches
+- `swebench/results/<run-id>/report.json` - Statistics (runner + evaluation if enabled)
+- `swebench/results/<run-id>/logs/` - Per-instance runner logs
+- `swebench/results/<run-id>/evaluation.json` - (if EVALUATE=true) Evaluation results
+- `swebench/results/<run-id>/eval_logs/` - (if EVALUATE=true) Evaluation logs
 
 With volume mount (`-v`), results appear directly on host. Without mount, copy from container:
 ```bash

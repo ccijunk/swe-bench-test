@@ -59,6 +59,10 @@ export interface InstanceResult {
   error?: string
   duration: number
   retries: number
+  /** Evaluation status from SWE-bench harness */
+  eval_status: "passed" | "failed" | "error" | "pending"
+  /** Error from evaluation harness if eval_status is "error" */
+  eval_error?: string
 }
 
 /** Checkpoint data for resumable runs */
@@ -86,9 +90,41 @@ export interface RunReport {
     timeout: number
     error: number
     avgDuration: number
+    /** Count of instances actually evaluated */
+    evaluated: number
+    /** Count of instances that passed harness tests */
+    passed: number
+    /** Count of instances that failed harness tests */
+    failed: number
+    /** Count of instances with evaluation errors */
+    eval_error: number
+    /** Pass rate percentage (passed / evaluated * 100) */
+    passRate: number
   }
   results: InstanceResult[]
 }
+
+/** Output from evaluation harness */
+export interface EvaluationOutput {
+  /** Raw harness stdout/stderr for debugging */
+  rawOutput: string
+  /** Per-instance evaluation results */
+  results: EvalInstanceResult[]
+  /** Total evaluation duration in ms */
+  duration: number
+}
+
+/** Single instance evaluation result from harness */
+export interface EvalInstanceResult {
+  instance_id: string
+  /** true = passed harness tests, false = failed */
+  resolved: boolean
+  /** Error message if evaluation failed for this instance */
+  error?: string
+}
+
+/** Evaluation method preference */
+export type EvalMethod = "python" | "docker"
 
 /** Dataset information */
 export const DATASETS = {

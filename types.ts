@@ -43,6 +43,12 @@ export interface RunConfig {
   instances?: string[]
   /** Agent name */
   agent?: string
+  /** Run evaluation after patch generation */
+  evaluate?: boolean
+  /** Run evaluation only on existing run directory */
+  evaluateOnly?: string
+  /** Evaluation method: python or docker */
+  evalMethod?: EvalMethod
 }
 
 /** Result for a single instance */

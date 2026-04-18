@@ -1,0 +1,4 @@
+# 测评结果目录
+results/
+.env
+.env.example

@@ -320,6 +320,7 @@ export async function processInstance(
         patch: result.patch,
         duration: Date.now() - start,
         retries: retry,
+        eval_status: "pending",
       }
     }
 
@@ -339,6 +340,7 @@ export async function processInstance(
         error: "No changes made",
         duration: Date.now() - start,
         retries: retry,
+        eval_status: "pending",
       }
     }
 
@@ -350,6 +352,7 @@ export async function processInstance(
         error,
         duration: Date.now() - start,
         retries: retry,
+        eval_status: "pending",
       }
     }
     
@@ -362,5 +365,6 @@ export async function processInstance(
     error: "Max retries exceeded",
     duration: Date.now() - start,
     retries: MAX_RETRIES,
+    eval_status: "pending",
   }
 }

@@ -97,7 +97,7 @@ export interface RunReport {
     /** Count of instances that failed harness tests */
     failed?: number
     /** Count of instances with evaluation errors */
-    eval_error?: number
+    evalError?: number
     /** Pass rate percentage (passed / evaluated * 100) */
     passRate?: number
   }

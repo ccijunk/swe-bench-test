@@ -279,7 +279,7 @@ export function mergeEvaluationResults(
   const evaluated = evalResults.length
   const passed = evalResults.filter((r) => r.resolved).length
   const failed = evalResults.filter((r) => !r.resolved && !r.error).length
-  const eval_error = evalResults.filter((r) => r.error).length
+  const evalError = evalResults.filter((r) => r.error).length
   const passRate = evaluated > 0 ? (passed / evaluated) * 100 : 0
 
   const mergedResults: InstanceResult[] = report.results.map((r) => {
@@ -311,7 +311,7 @@ export function mergeEvaluationResults(
       evaluated,
       passed,
       failed,
-      eval_error,
+      evalError,
       passRate,
     },
     results: mergedResults,

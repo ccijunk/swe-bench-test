@@ -30,7 +30,7 @@ export function generateReport(input: ReportInput): RunReport {
   const evaluated = input.evalResults ? input.evalResults.length : 0
   const passed = input.evalResults ? input.evalResults.filter((r) => r.resolved).length : 0
   const failed = input.evalResults ? input.evalResults.filter((r) => !r.resolved && !r.error).length : 0
-  const eval_error = input.evalResults ? input.evalResults.filter((r) => r.error).length : 0
+  const evalError = input.evalResults ? input.evalResults.filter((r) => r.error).length : 0
   const passRate = evaluated > 0 ? (passed / evaluated) * 100 : 0
 
   // Merge eval_status into instance results
@@ -66,7 +66,7 @@ export function generateReport(input: ReportInput): RunReport {
       evaluated,
       passed,
       failed,
-      eval_error,
+      evalError,
       passRate,
     },
     results: mergedResults,
@@ -111,7 +111,7 @@ export function formatReportText(report: RunReport): string {
     lines.push(`Evaluated:    ${report.stats.evaluated}`)
     lines.push(`Passed:       ${report.stats.passed} (${report.stats.passRate?.toFixed(1)}%)`)
     lines.push(`Failed:       ${report.stats.failed}`)
-    lines.push(`Eval Errors:  ${report.stats.eval_error}`)
+    lines.push(`Eval Errors:  ${report.stats.evalError}`)
     lines.push("")
   }
 

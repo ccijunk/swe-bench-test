@@ -17,14 +17,11 @@
  *   --agent      Agent to use (default: build)
  */
 
-import path from "path"
-import fs from "fs/promises"
 import { parseArgs } from "util"
 import { run } from "./runner"
-import { evaluateRun } from "./evaluation"
 import type { RunConfig } from "./types"
 
-const { values } = parseArgs({
+const { values, positionals } = parseArgs({
   args: Bun.argv.slice(2),
   options: {
     dataset: {
@@ -63,12 +60,6 @@ const { values } = parseArgs({
       type: "string",
       short: "i",
     },
-    evaluate: {
-      type: "boolean",
-    },
-    "evaluate-only": {
-      type: "string",
-    },
     agent: {
       type: "string",
       short: "a",
@@ -99,8 +90,6 @@ Options:
   -r, --resume <dir>        Resume from a previous run directory
   -l, --limit <n>           Limit number of instances to process
   -i, --instances <ids>     Only run specific instance IDs (comma-separated)
-      --evaluate            Run SWE-bench evaluation after patch generation
-      --evaluate-only <dir>  Evaluate an existing run directory only
   -a, --agent <agent>       Agent to use (default: build)
   -h, --help                Show this help message
 
@@ -128,15 +117,6 @@ Examples:
   bun run packages/opencode/script/swebench \\
     --model anthropic/claude-sonnet-4-20250514 \\
     --instances "astropy__astropy-12907,django__django-11039"
-
-  # Generate patches and evaluate in one command
-  bun run packages/opencode/script/swebench \\
-    --model anthropic/claude-sonnet-4-20250514 \\
-    --evaluate
-
-  # Evaluate an existing run directory
-  bun run packages/opencode/script/swebench \\
-    --evaluate-only ./swebench/results/2026-01-26-abc123
 `)
 }
 
@@ -144,30 +124,6 @@ async function main() {
   if (values.help) {
     showHelp()
     process.exit(0)
-  }
-
-  const evaluateOnly = values["evaluate-only"] as string | undefined
-
-  if (values.evaluate && evaluateOnly) {
-    console.error("Error: Use either --evaluate or --evaluate-only, not both")
-    process.exit(1)
-  }
-
-  if (evaluateOnly) {
-    try {
-      const runDir = path.resolve(evaluateOnly)
-      const reportPath = path.join(runDir, "report.json")
-      const report = JSON.parse(await fs.readFile(reportPath, "utf8"))
-      await evaluateRun({
-        runDir,
-        report,
-        maxWorkers: values.concurrency ? parseInt(values.concurrency, 10) : 3,
-      })
-    } catch (error) {
-      console.error("\nFatal error:", error instanceof Error ? error.message : error)
-      process.exit(1)
-    }
-    return
   }
 
   if (!values.model) {
@@ -207,25 +163,8 @@ async function main() {
   }
 
   try {
-    const runDir = await run(config)
-    if (!values.evaluate) {
-      return
-    }
-
-    const reportPath = path.join(runDir, "report.json")
-    const predictionsPath = path.join(runDir, "predictions.jsonl")
-    const predictions = await fs.readFile(predictionsPath, "utf8").catch(() => "")
-    if (!predictions.trim()) {
-      console.log("No predictions were generated, skipping evaluation.")
-      return
-    }
-
-    const report = JSON.parse(await fs.readFile(reportPath, "utf8"))
-    await evaluateRun({
-      runDir,
-      report,
-      maxWorkers: config.concurrency,
-    })
+    await run(config)
+    process.exit(0)
   } catch (error) {
     console.error("\nFatal error:", error instanceof Error ? error.message : error)
     process.exit(1)

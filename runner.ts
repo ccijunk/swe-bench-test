@@ -60,31 +60,12 @@ function formatDuration(ms: number): string {
   return `${seconds}s`
 }
 
-function normalize(result: InstanceResult): InstanceResult {
-  if (result.runner_status) return result
-
-  const legacy = result as InstanceResult & { status?: string }
-  const runner = legacy.status === "success" ? "patched" : legacy.status === "timeout" ? "timeout" : "error"
-  return {
-    instance_id: legacy.instance_id,
-    runner_status: runner,
-    eval_status: legacy.eval_status || "pending",
-    patch: legacy.patch,
-    error: legacy.error,
-    eval_error: legacy.eval_error,
-    duration: legacy.duration,
-    retries: legacy.retries,
-  }
-}
-
 /** Show progress */
 function showProgress(
   completed: number,
   total: number,
   patched: number,
-  emptyPatch: number,
-  timeout: number,
-  error: number,
+  other: number,
   startTime: number,
 ): void {
   const elapsed = Date.now() - startTime
@@ -97,14 +78,14 @@ function showProgress(
 
   process.stdout.write(
     `\r[${completed}/${total}] ${percent}% | ` +
-      `Patched: ${patched} (${patchedRate}%) | Empty: ${emptyPatch} | Timeout: ${timeout} | Error: ${error} | ` +
+      `Patched: ${patched} (${patchedRate}%) | Other: ${other} | ` +
       `Elapsed: ${formatDuration(elapsed)} | ETA: ${formatDuration(eta * 60 * 1000)}   `,
   )
 }
 
 
 /** Run SWE-bench evaluation */
-export async function run(config: RunConfig): Promise<string> {
+export async function run(config: RunConfig): Promise<void> {
   const runId = generateRunId()
   const outputDir = path.resolve(config.outputDir, runId)
   await fs.mkdir(outputDir, { recursive: true })
@@ -143,28 +124,16 @@ export async function run(config: RunConfig): Promise<string> {
 
   if (instances.length === 0) {
     console.log("No instances to process!")
-    const report = generateReport({
-      runId,
-      model: config.model,
-      dataset: config.dataset,
-      agent: config.agent,
-      startTime: Date.now(),
-      endTime: Date.now(),
-      results: [],
-    })
-    await fs.writeFile(path.join(outputDir, "report.json"), JSON.stringify(report, null, 2))
-    return outputDir
+    return
   }
 
   console.log(`Processing ${instances.length} instances...\n`)
 
   const startTime = Date.now()
-  const results: InstanceResult[] = (checkpoint?.results || []).map(normalize)
+  const results: InstanceResult[] = checkpoint?.results || []
   const completed = new Set(checkpoint?.completed || [])
-  let patched = results.filter((r) => r.runner_status === "patched").length
-  let emptyPatch = results.filter((r) => r.runner_status === "empty_patch").length
-  let timeout = results.filter((r) => r.runner_status === "timeout").length
-  let error = results.filter((r) => r.runner_status === "error").length
+  let patched = results.filter((r) => r.status === "patched").length
+  let other = results.filter((r) => r.status !== "patched").length
 
   // Allocate ports: each worker uses independent port
   const portPool = Array.from({ length: config.concurrency }, (_, i) => BASE_PORT + i)
@@ -177,22 +146,16 @@ export async function run(config: RunConfig): Promise<string> {
     results.push(result)
     completed.add(instance.instance_id)
 
-    if (result.runner_status === "patched") {
+    if (result.status === "patched") {
       patched++
       await appendPrediction(outputDir, {
         instance_id: instance.instance_id,
         model_name_or_path: config.model,
         model_patch: result.patch || "",
       })
-    } else if (result.runner_status === "empty_patch") {
-      emptyPatch++
-      await appendLog(outputDir, instance.instance_id, `Status: ${result.runner_status}\nError: ${result.error || "Unknown"}`)
-    } else if (result.runner_status === "timeout") {
-      timeout++
-      await appendLog(outputDir, instance.instance_id, `Status: ${result.runner_status}\nError: ${result.error || "Unknown"}`)
     } else {
-      error++
-      await appendLog(outputDir, instance.instance_id, `Status: ${result.runner_status}\nError: ${result.error || "Unknown"}`)
+      other++
+      await appendLog(outputDir, instance.instance_id, `Status: ${result.status}\nError: ${result.error || "Unknown"}`)
     }
 
     await saveCheckpoint(outputDir, {
@@ -203,15 +166,7 @@ export async function run(config: RunConfig): Promise<string> {
       startTime,
     })
 
-    showProgress(
-      completed.size,
-      instances.length + (checkpoint?.completed.length || 0),
-      patched,
-      emptyPatch,
-      timeout,
-      error,
-      startTime,
-    )
+    showProgress(completed.size, instances.length + (checkpoint?.completed.length || 0), patched, other, startTime)
     return result
   }
 
@@ -247,14 +202,14 @@ export async function run(config: RunConfig): Promise<string> {
   await fs.writeFile(reportPath, JSON.stringify(report, null, 2))
 
   console.log("\n=== Run Complete ===")
-  console.log(`Patched: ${report.overview.patched}`)
-  console.log(`Empty patch: ${report.overview.empty_patch}`)
-  console.log(`Timeout: ${report.overview.timeout}`)
-  console.log(`Error: ${report.overview.error}`)
+  console.log(`Total: ${report.stats.total}`)
+  console.log(`Patched: ${report.stats.patched} (${((report.stats.patched / report.stats.total) * 100).toFixed(1)}%)`)
+  console.log(`Empty: ${report.stats.empty_patch}`)
+  console.log(`Timeout: ${report.stats.timeout}`)
+  console.log(`Error: ${report.stats.error}`)
+  console.log(`Avg Duration: ${formatDuration(report.stats.avgDuration)}`)
   console.log(`\nResults saved to: ${outputDir}`)
   console.log(`  - predictions.jsonl (for SWE-bench evaluation)`)
   console.log(`  - report.json`)
   console.log(`  - logs/`)
-
-  return outputDir
 }

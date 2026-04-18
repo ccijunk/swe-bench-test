@@ -23,12 +23,6 @@ export interface Prediction {
   model_patch: string
 }
 
-/** Runner status for patch generation */
-export type RunnerStatus = "patched" | "empty_patch" | "timeout" | "error"
-
-/** Evaluation status for benchmark results */
-export type EvalStatus = "passed" | "failed" | "error" | "pending"
-
 /** Run configuration */
 export interface RunConfig {
   /** Dataset type */
@@ -54,11 +48,15 @@ export interface RunConfig {
 /** Result for a single instance */
 export interface InstanceResult {
   instance_id: string
-  runner_status: RunnerStatus
-  eval_status: EvalStatus
+  /** 
+   * patched: generated a non-empty patch (does NOT mean fix is correct)
+   * empty_patch: session completed but no changes made
+   * timeout: worker timeout before session idle
+   * error: exception during processing
+   */
+  status: "patched" | "empty_patch" | "timeout" | "error"
   patch?: string
   error?: string
-  eval_error?: string
   duration: number
   retries: number
 }
@@ -80,18 +78,16 @@ export interface RunReport {
   agent?: string
   startTime: number
   endTime: number
-  overview: {
+  stats: {
+    total: number
+    completed: number
     patched: number
     empty_patch: number
     timeout: number
     error: number
-    evaluated: number
-    passed: number
-    failed: number
-    eval_error: number
-    passRate: number
+    avgDuration: number
   }
-  instances: InstanceResult[]
+  results: InstanceResult[]
 }
 
 /** Dataset information */

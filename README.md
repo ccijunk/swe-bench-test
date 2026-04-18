@@ -13,12 +13,6 @@ bun swebench/run.ts -q
 
 # Specify model
 bun swebench/run.ts -m anthropic/claude-sonnet-4-20250514
-
-# Generate patches and evaluate
-bun swebench/index.ts -m anthropic/claude-sonnet-4-20250514 --evaluate
-
-# Evaluate an existing run directory
-bun swebench/index.ts --evaluate-only ./swebench/results/2026-01-26-abc123
 ```
 
 ## Advanced Usage
@@ -46,15 +40,6 @@ bun swebench/index.ts \
 bun swebench/index.ts \
   --model anthropic/claude-sonnet-4-20250514 \
   --instances "astropy__astropy-12907,django__django-11039"
-
-# Generate patches and evaluate in one command
-bun swebench/index.ts \
-  --model anthropic/claude-sonnet-4-20250514 \
-  --evaluate
-
-# Evaluate an existing run directory
-bun swebench/index.ts \
-  --evaluate-only ./swebench/results/2026-01-26-abc123
 ```
 
 ## Parameters
@@ -70,8 +55,6 @@ bun swebench/index.ts \
 | `--resume` | `-r` | Resume directory | None |
 | `--instances` | `-i` | Specific instance IDs | None |
 | `--agent` | `-a` | Agent name | build |
-| `--evaluate` |  | Run SWE-bench evaluation after patch generation | Off |
-| `--evaluate-only` |  | Evaluate an existing run directory | None |
 
 ## Datasets
 
@@ -97,13 +80,9 @@ After completion, the output directory contains:
 ```
 swebench/results/2026-01-26-abc123/
 ├── predictions.jsonl   # SWE-bench standard format for evaluation
-├── report.json         # Runner + evaluation summary
+├── report.json         # Detailed statistics report
 ├── checkpoint.json     # Checkpoint for resumable runs
 └── logs/               # Per-instance logs
-
-swebench/results/2026-01-26-abc123/evaluation/
-├── evaluation.log      # Raw harness output
-└── evaluation_results/ # Official SWE-bench results
 ```
 
 ## Evaluation
@@ -120,8 +99,6 @@ python -m swebench.harness.run_evaluation \
   --predictions_path ./swebench/results/xxx/predictions.jsonl \
   --run_id my_run
 ```
-
-Use `--evaluate` to run this automatically after patch generation, or `--evaluate-only` to re-run evaluation from an existing results directory.
 
 ## Prerequisites
 

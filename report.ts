@@ -2,7 +2,7 @@
  * SWE-bench Report Generator
  */
 
-import type { InstanceResult, RunReport } from "./types"
+import type { InstanceResult, RunReport, EvalInstanceResult } from "./types"
 
 interface ReportInput {
   runId: string
@@ -12,6 +12,7 @@ interface ReportInput {
   startTime: number
   endTime: number
   results: InstanceResult[]
+  evalResults?: EvalInstanceResult[]
 }
 
 /** Generate run report */
@@ -24,6 +25,28 @@ export function generateReport(input: ReportInput): RunReport {
 
   const durations = input.results.map((r) => r.duration)
   const avgDuration = durations.length > 0 ? durations.reduce((a, b) => a + b, 0) / durations.length : 0
+
+  // Compute evaluation stats if evalResults provided
+  const evaluated = input.evalResults ? input.evalResults.length : 0
+  const passed = input.evalResults ? input.evalResults.filter((r) => r.resolved).length : 0
+  const failed = input.evalResults ? input.evalResults.filter((r) => !r.resolved && !r.error).length : 0
+  const eval_error = input.evalResults ? input.evalResults.filter((r) => r.error).length : 0
+  const passRate = evaluated > 0 ? (passed / evaluated) * 100 : 0
+
+  // Merge eval_status into instance results
+  const mergedResults: InstanceResult[] = input.results.map((r) => {
+    const evalMatch = input.evalResults?.find((e) => e.instance_id === r.instance_id)
+    if (!input.evalResults) {
+      return { ...r, eval_status: "pending" as const }
+    }
+    if (!evalMatch) {
+      return { ...r, eval_status: "error" as const, eval_error: "No matching evaluation result" }
+    }
+    if (evalMatch.error) {
+      return { ...r, eval_status: "error" as const, eval_error: evalMatch.error }
+    }
+    return { ...r, eval_status: evalMatch.resolved ? ("passed" as const) : ("failed" as const) }
+  })
 
   return {
     runId: input.runId,
@@ -40,8 +63,13 @@ export function generateReport(input: ReportInput): RunReport {
       timeout,
       error,
       avgDuration: Math.round(avgDuration),
+      evaluated,
+      passed,
+      failed,
+      eval_error,
+      passRate,
     },
-    results: input.results,
+    results: mergedResults,
   }
 }
 
@@ -74,6 +102,18 @@ export function formatReportText(report: RunReport): string {
   lines.push(`Error:              ${report.stats.error} (${percentage(report.stats.error, report.stats.total)})`)
   lines.push(`Avg Duration:       ${formatDuration(report.stats.avgDuration)}`)
   lines.push("")
+
+  // Evaluation results section if available
+  if (report.stats.evaluated && report.stats.evaluated > 0) {
+    lines.push("-".repeat(60))
+    lines.push("Evaluation Results")
+    lines.push("-".repeat(60))
+    lines.push(`Evaluated:    ${report.stats.evaluated}`)
+    lines.push(`Passed:       ${report.stats.passed} (${report.stats.passRate?.toFixed(1)}%)`)
+    lines.push(`Failed:       ${report.stats.failed}`)
+    lines.push(`Eval Errors:  ${report.stats.eval_error}`)
+    lines.push("")
+  }
 
   // Non-patched instance details
   const nonPatched = report.results.filter((r) => r.status !== "patched")
@@ -128,5 +168,6 @@ export function mergeReports(reports: RunReport[]): RunReport {
     startTime,
     endTime,
     results: allResults,
+    evalResults: undefined, // Merged reports lose evaluation context
   })
 }

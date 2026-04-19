@@ -10,18 +10,19 @@ import { DATASETS } from "./types"
 
 const EVAL_TIMEOUT = 30 * 60 * 1000 // 30 minutes per evaluation run
 
-/** Check if swe-bench Python package is available */
-async function checkPythonPackage(): Promise<boolean> {
-  try {
-    const result = await spawn({
-      cmd: ["python", "-c", "import swebench"],
-      stdout: "pipe",
-      stderr: "pipe",
-    }).exited
-    return result === 0
-  } catch {
-    return false
+/** Check if swe-bench Python package is available, return python command path */
+async function checkPythonPackage(): Promise<string | null> {
+  for (const python of ["python", "python3"]) {
+    try {
+      const result = await spawn({
+        cmd: [python, "-c", "import swebench"],
+        stdout: "pipe",
+        stderr: "pipe",
+      }).exited
+      if (result === 0) return python
+    } catch {}
   }
+  return null
 }
 
 /** Check if Docker is available */
@@ -58,6 +59,7 @@ async function runEvaluationPython(
   predictionsFile: string,
   dataset: string,
   runDir: string,
+  pythonCmd: string,
 ): Promise<EvaluationOutput> {
   const datasetInfo = DATASETS[dataset as keyof typeof DATASETS]
   const logDir = path.join(runDir, "eval_logs")
@@ -67,7 +69,7 @@ async function runEvaluationPython(
   
   const proc = spawn({
     cmd: [
-      "python",
+      pythonCmd,
       "-m",
       "swebench.harness.run_evaluation",
       "--predictions_path",
@@ -275,8 +277,8 @@ export async function runEvaluation(
   }
 
   // Auto-select evaluation method: prefer Python, fallback to Docker
-  const hasPython = await checkPythonPackage()
-  const evalMethod = hasPython ? "python" : "docker"
+  const pythonCmd = await checkPythonPackage()
+  const evalMethod = pythonCmd ? "python" : "docker"
 
   if (evalMethod === "docker") {
     const hasImage = await checkDockerImage()
@@ -289,7 +291,7 @@ export async function runEvaluation(
   console.log(`Running evaluation using ${evalMethod}...`)
   
   const output = evalMethod === "python"
-    ? await runEvaluationPython(predictionsFile, dataset, runDir)
+    ? await runEvaluationPython(predictionsFile, dataset, runDir, pythonCmd!)
     : await runEvaluationDocker(predictionsFile, dataset, runDir)
 
   // Save evaluation artifacts

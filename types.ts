@@ -26,7 +26,7 @@ export interface Prediction {
 /** Run configuration */
 export interface RunConfig {
   /** Dataset type */
-  dataset: "lite" | "verified" | "full"
+  dataset: "smoke" | "lite" | "verified" | "full"
   /** Model identifier (provider/model) */
   model: string
   /** Concurrency level */
@@ -127,6 +127,11 @@ export interface EvalInstanceResult {
 
 /** Dataset information */
 export const DATASETS = {
+  smoke: {
+    name: "princeton-nlp/SWE-bench_Lite",
+    split: "test",
+    count: 2,
+  },
   lite: {
     name: "princeton-nlp/SWE-bench_Lite",
     split: "test",

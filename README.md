@@ -47,7 +47,7 @@ bun index.ts \
 | Parameter | Short | Description | Default |
 |-----------|-------|-------------|---------|
 | `--model` | `-m` | Model ID (provider/model) | Required |
-| `--dataset` | `-d` | Dataset: lite/verified/full | lite |
+| `--dataset` | `-d` | Dataset: smoke/lite/verified/full | lite |
 | `--concurrency` | `-c` | Concurrency level | 3 |
 | `--output` | `-o` | Output directory | ./results |
 | `--timeout` | `-t` | Timeout (seconds) | 600 |
@@ -62,7 +62,7 @@ bun index.ts \
 
 | Name | Instances | Description |
 |------|-----------|-------------|
-| Smoke Test | 2 | Verify environment (interactive mode only) |
+| smoke | 2 | Verify environment, quick test |
 | lite | 300 | Quick test, recommended for beginners |
 | verified | 500 | Expert-verified high-quality dataset |
 | full | 2294 | Complete dataset |
@@ -143,7 +143,7 @@ pip install swebench
 # Run evaluation
 python -m swebench.harness.run_evaluation \
   --dataset_name princeton-nlp/SWE-bench_Lite \
-  --predictions_path ./results/xxx/predictions.jsonl \
+  --predictions_path ./results/2026-04-19-6qxj59/predictions.jsonl \
   --run_id my_run
 ```
 

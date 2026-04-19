@@ -82,7 +82,7 @@ Primary functions:
   - Returns parsed evaluation results
 
 - `parseEvaluationOutput(rawOutput: string): EvalInstanceResult[]`
-  - Parses harness JSON output (the harness outputs results.json format)
+  - Parses harness JSON output (harness outputs JSON array with `{instance_id, resolved, error}` per instance)
   - Maps harness instance results to our schema
   - Handles both success and error cases from harness
 
@@ -168,6 +168,7 @@ Flow changes:
 1. If `--evaluate-only` is set:
    - Skip runner execution entirely
    - Load predictions.jsonl from the specified run directory
+   - If report.json exists in the run directory, load it; otherwise create a minimal report with all instances having status "patched" (inferred from predictions.jsonl)
    - Invoke evaluation harness
    - Merge results into that run's report.json
 
@@ -203,11 +204,13 @@ export function generateReport(input: ReportInput): RunReport {
   // Merge eval_status into instance results
   const mergedResults = results.map(r => {
     const evalMatch = evalResults?.find(e => e.instance_id === r.instance_id)
-    return {
-      ...r,
-      eval_status: evalMatch ? (evalMatch.resolved ? "passed" : "failed") : (evalResults ? "error" : "pending"),
-      eval_error: evalMatch?.error,
+    if (!evalMatch) {
+      return { ...r, eval_status: evalResults ? "error" : "pending", eval_error: "No matching evaluation result" }
     }
+    if (evalMatch.error) {
+      return { ...r, eval_status: "error", eval_error: evalMatch.error }
+    }
+    return { ...r, eval_status: evalMatch.resolved ? "passed" : "failed" }
   })
   
   return { ...report, stats: { ...stats, evaluated, passed, failed, eval_error, passRate }, results: mergedResults }
@@ -319,6 +322,7 @@ These files are only created when evaluation runs.
 |-----------|--------|
 | predictions.jsonl missing | Error: "No predictions found, cannot evaluate" |
 | predictions.jsonl empty | Warning: "No patches to evaluate", skip evaluation |
+| report.json missing (evaluate-only) | Create minimal report from predictions.jsonl entries |
 | Harness exits non-zero | Save output to evaluation.log, mark eval_status = "error" for all instances |
 | Instance in results but not in eval output | Mark that instance eval_status = "error" |
 | Python package unavailable | Fall back to Docker, or error if Docker also unavailable |

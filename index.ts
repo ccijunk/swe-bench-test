@@ -75,7 +75,7 @@ Usage:
 Options:
   -m, --model <model>       Model to use (required), format: provider/model
                             Examples: anthropic/claude-sonnet-4-20250514, openai/gpt-4o
-  -d, --dataset <dataset>   Dataset to use: lite, verified, full (default: lite)
+  -d, --dataset <dataset>   Dataset to use: smoke (2), lite (300), verified (500), full (2294) (default: lite)
   -c, --concurrency <n>     Number of parallel workers (default: 3)
   -o, --output <dir>        Output directory (default: ./results)
   -t, --timeout <seconds>   Timeout per instance in seconds (default: 600)
@@ -135,9 +135,9 @@ export async function main(values: Record<string, any>, positionals: string[]): 
 
   if (values["evaluate-only"]) {
     const runDir = path.resolve(values["evaluate-only"])
-    const dataset = (values.dataset || "lite") as "lite" | "verified" | "full"
-    if (!["lite", "verified", "full"].includes(dataset)) {
-      console.error(`Error: Invalid dataset "${dataset}". Must be one of: lite, verified, full`)
+    const dataset = (values.dataset || "lite") as "smoke" | "lite" | "verified" | "full"
+    if (!["smoke", "lite", "verified", "full"].includes(dataset)) {
+      console.error(`Error: Invalid dataset "${dataset}". Must be one of: smoke, lite, verified, full`)
       process.exit(1)
     }
 
@@ -201,9 +201,9 @@ export async function main(values: Record<string, any>, positionals: string[]): 
     process.exit(1)
   }
 
-  const dataset = values.dataset as "lite" | "verified" | "full"
-  if (!["lite", "verified", "full"].includes(dataset)) {
-    console.error(`Error: Invalid dataset "${dataset}". Must be one of: lite, verified, full`)
+  const dataset = values.dataset as "smoke" | "lite" | "verified" | "full"
+  if (!["smoke", "lite", "verified", "full"].includes(dataset)) {
+    console.error(`Error: Invalid dataset "${dataset}". Must be one of: smoke, lite, verified, full`)
     process.exit(1)
   }
 

@@ -196,37 +196,29 @@ docker build -t swebench-test .
 Mount local directory so container writes directly to host filesystem:
 
 ```bash
-docker run -v $(pwd):/app/swebench --env-file .env swebench-test [CLI options]
+docker run -v $(pwd):/app --env-file .env swebench-test \
+  --model alibaba-cn/glm-5 \
+  --instances astropy__astropy-12907 \
+  --timeout 600 \
+  --concurrency 1
 ```
 
-Results appear at `./swebench/results/` on host. No rebuild needed for code changes.
+Results appear at `./results/` on host. No rebuild needed for code changes.
 
 #### Option 2: Direct environment variable injection
 
 ```bash
-docker run -e DASHSCOPE_API_KEY=sk-your-key swebench-test [CLI options]
+docker run -e DASHSCOPE_API_KEY=sk-your-key swebench-test \
+  --model alibaba-cn/glm-5 \
+  --limit 10
 ```
 
 #### Option 3: Use .env file
 
 ```bash
 echo "DASHSCOPE_API_KEY=sk-your-key" > .env
-docker run --env-file .env swebench-test [CLI options]
+docker run --env-file .env swebench-test --help
 ```
-
-### Environment Variables
-
-The Docker container uses environment variables for configuration:
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `DASHSCOPE_API_KEY` | API key for alibaba-cn provider (required) | - |
-| `MODEL` | Model to use | alibaba-cn/glm-5 |
-| `INSTANCES` | Instance IDs to run | astropy__astropy-12907 |
-| `TIMEOUT` | Timeout per instance (seconds) | 600 |
-| `CONCURRENCY` | Number of parallel workers | 1 |
-| `EVALUATE` | Run evaluation after patch generation | false |
-| `EVAL_METHOD` | Evaluation method: python | python |
 
 ### Docker Examples
 
@@ -236,40 +228,45 @@ docker run -e DASHSCOPE_API_KEY=sk-your-key swebench-test
 
 # Custom model and instances
 docker run -e DASHSCOPE_API_KEY=sk-your-key \
-  -e MODEL=alibaba-cn/glm-5 \
-  -e INSTANCES=django__django-11039 \
-  -e TIMEOUT=900 \
-  -e CONCURRENCY=2 \
-  swebench-test
+  -v $(pwd):/app \
+  swebench-test \
+  --model alibaba-cn/glm-5 \
+  --instances django__django-11039 \
+  --timeout 900 \
+  --concurrency 2
 
 # Run with evaluation
 docker run -e DASHSCOPE_API_KEY=sk-your-key \
-  -e MODEL=alibaba-cn/glm-5 \
-  -e EVALUATE=true \
-  swebench-test
+  -v $(pwd):/app \
+  swebench-test \
+  --model alibaba-cn/glm-5 \
+  --limit 10 \
+  --evaluate
 
 # Mount results directory to host
-docker run -v $(pwd)/results:/app/swebench/results \
+docker run -v $(pwd)/results:/app/results \
   -e DASHSCOPE_API_KEY=sk-your-key \
-  swebench-test --model alibaba-cn/glm-5 --limit 10
+  swebench-test \
+  --model alibaba-cn/glm-5 \
+  --limit 10
 ```
 
 ### Docker Output
 
-Results are saved to `/app/swebench/results/` inside the container:
+Results are saved to `/app/results/` inside the container:
 
 ```
-/app/swebench/results/<run-id>/predictions.jsonl  - Generated patches
-/app/swebench/results/<run-id>/report.json        - Statistics
-/app/swebench/results/<run-id>/logs/              - Runner logs
-/app/swebench/results/<run-id>/evaluation.json    - (if EVALUATE=true) Eval results
-/app/swebench/results/<run-id>/eval_logs/         - (if EVALUATE=true) Eval logs
+/app/results/<run-id>/predictions.jsonl  - Generated patches
+/app/results/<run-id>/report.json        - Statistics
+/app/results/<run-id>/logs/              - Runner logs
+/app/results/<run-id>/evaluation.json    - (if --evaluate) Eval results
+/app/results/<run-id>/eval_logs/         - (if --evaluate) Eval logs
 ```
 
 With volume mount (`-v`), results appear directly on host. Without mount, copy from container:
 
 ```bash
-docker cp <container-id>:/app/swebench/results ./results
+docker cp <container-id>:/app/results ./results
 ```
 
 ## Prerequisites

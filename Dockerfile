@@ -33,11 +33,11 @@ ENV PATH="/root/.opencode/bin:$PATH"
 
 WORKDIR /app
 
-COPY ./ ./swebench/
+COPY ./ ./
 
 RUN mkdir -p /root/.local/share/opencode /root/.config/opencode
 
 # Install swebench for evaluation harness
 RUN python3 -m pip install swebench
 
-ENTRYPOINT ["bun", "swebench/entrypoint.ts"]
+ENTRYPOINT ["bun", "entrypoint.ts"]

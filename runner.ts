@@ -65,12 +65,29 @@ function createPortAllocator(portPool: number[]) {
 
 const liveStats = new Map<string, { eventCount: number; charCount: number; lastEventType: string }>()
 let lastRenderAt = 0
+let progressState = { completed: 0, total: 0, patched: 0, other: 0, startTime: 0 }
 
-function renderLiveLine(): void {
+function formatDuration(ms: number): string {
+  const seconds = Math.floor(ms / 1000)
+  const minutes = Math.floor(seconds / 60)
+  const hours = Math.floor(minutes / 60)
+  if (hours > 0) return `${hours}h ${minutes % 60}m ${seconds % 60}s`
+  if (minutes > 0) return `${minutes}m ${seconds % 60}s`
+  return `${seconds}s`
+}
+
+function renderCombinedLine(): void {
+  const { completed, total, patched, other, startTime } = progressState
+  
   const workers = Array.from(liveStats.entries())
-    .map(([instanceId, stats]) => `${instanceId}: e=${stats.eventCount} c=${stats.charCount} t=${stats.lastEventType}`)
+    .map(([instanceId, stats]) => `e=${stats.eventCount} c=${stats.charCount} t=${stats.lastEventType}`)
     .join(" | ")
-  process.stdout.write(`\r${workers}`)
+
+  const elapsed = Date.now() - startTime
+  const eta = total > completed && completed > 0 ? formatDuration((elapsed / completed) * (total - completed)) : "--"
+
+  const line = `\r[${completed}/${total}] patched:${patched} fail:${other} eta:${eta} | ${workers || "waiting..."}`
+  process.stdout.write(line.padEnd(120))
 }
 
 function updateWorkerStats(stats: WorkerStats): void {
@@ -82,9 +99,15 @@ function updateWorkerStats(stats: WorkerStats): void {
 
   const now = Date.now()
   if (now - lastRenderAt >= 1000) {
-    renderLiveLine()
+    renderCombinedLine()
     lastRenderAt = now
   }
+}
+
+function updateProgress(completed: number, total: number, patched: number, other: number, startTime: number): void {
+  progressState = { completed, total, patched, other, startTime }
+  renderCombinedLine()
+  lastRenderAt = Date.now()
 }
 
 /** Generate unique run ID */
@@ -124,41 +147,6 @@ async function appendLog(outputDir: string, instanceId: string, content: string)
   const logPath = path.join(logsDir, `${instanceId.replace(/[/\\:]/g, "_")}.log`)
   await fs.writeFile(logPath, content)
 }
-
-/** Format duration */
-function formatDuration(ms: number): string {
-  const seconds = Math.floor(ms / 1000)
-  const minutes = Math.floor(seconds / 60)
-  const hours = Math.floor(minutes / 60)
-
-  if (hours > 0) return `${hours}h ${minutes % 60}m ${seconds % 60}s`
-  if (minutes > 0) return `${minutes}m ${seconds % 60}s`
-  return `${seconds}s`
-}
-
-/** Show progress */
-function showProgress(
-  completed: number,
-  total: number,
-  patched: number,
-  other: number,
-  startTime: number,
-): void {
-  const elapsed = Date.now() - startTime
-  const rate = completed / (elapsed / 1000 / 60) // per minute
-  const remaining = total - completed
-  const eta = remaining > 0 && rate > 0 ? remaining / rate : 0
-
-  const percent = ((completed / total) * 100).toFixed(1)
-  const patchedRate = completed > 0 ? ((patched / completed) * 100).toFixed(1) : "0.0"
-
-  process.stdout.write(
-    `\r[${completed}/${total}] ${percent}% | ` +
-      `Patched: ${patched} (${patchedRate}%) | Other: ${other} | ` +
-      `Elapsed: ${formatDuration(elapsed)} | ETA: ${formatDuration(eta * 60 * 1000)}   `,
-  )
-}
-
 
 /** Run SWE-bench evaluation */
 export async function run(config: RunConfig): Promise<void> {
@@ -250,7 +238,7 @@ export async function run(config: RunConfig): Promise<void> {
       startTime,
     })
 
-    showProgress(completed.size, instances.length + (checkpoint?.completed.length || 0), patched, other, startTime)
+    updateProgress(completed.size, instances.length + (checkpoint?.completed.length || 0), patched, other, startTime)
     return result
   }
 

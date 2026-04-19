@@ -80,7 +80,7 @@ function renderCombinedLine(): void {
   const { completed, total, patched, other, startTime } = progressState
   
   const workers = Array.from(liveStats.entries())
-    .map(([instanceId, stats]) => `e=${stats.eventCount} c=${stats.charCount} t=${stats.lastEventType}`)
+    .map(([instanceId, stats]) => `${instanceId}: e=${stats.eventCount} c=${stats.charCount} t=${stats.lastEventType}`)
     .join(" | ")
 
   const elapsed = Date.now() - startTime

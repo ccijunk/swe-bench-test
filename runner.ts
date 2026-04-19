@@ -76,18 +76,31 @@ function formatDuration(ms: number): string {
   return `${seconds}s`
 }
 
-function renderCombinedLine(): void {
-  const { completed, total, patched, other, startTime } = progressState
-  
-  const workers = Array.from(liveStats.entries())
-    .map(([instanceId, stats]) => `${instanceId}: e=${stats.eventCount} c=${stats.charCount} t=${stats.lastEventType}`)
-    .join(" | ")
-
+function showProgress(
+  completed: number,
+  total: number,
+  patched: number,
+  other: number,
+  startTime: number,
+): void {
   const elapsed = Date.now() - startTime
-  const eta = total > completed && completed > 0 ? formatDuration((elapsed / completed) * (total - completed)) : "--"
+  const rate = completed / (elapsed / 1000 / 60) // per minute
+  const remaining = total - completed
+  const eta = remaining > 0 && rate > 0 ? remaining / rate : 0
+  const percent = ((completed / total) * 100).toFixed(1)
 
-  const line = `\r[${completed}/${total}] patched:${patched} fail:${other} eta:${eta} | ${workers || "waiting..."}`
-  process.stdout.write(line.padEnd(120))
+  const workers = Array.from(liveStats.entries())
+    .map(([instanceId, stats]) => {
+      const chars = stats.charCount >= 1000 ? `${Math.floor(stats.charCount / 1000)}K` : `${stats.charCount}`
+      return `${instanceId}(E:${stats.eventCount},C:${chars})`
+    })
+    .join(" ")
+
+  process.stdout.write(
+    `\r[${completed}/${total}] ${percent}% | Patched: ${patched} | ` +
+      `Elapsed: ${formatDuration(elapsed)} | ETA: ${formatDuration(eta * 60 * 1000)} | ` +
+      `${workers || "waiting..."}   `,
+  )
 }
 
 function updateWorkerStats(stats: WorkerStats): void {
@@ -99,14 +112,14 @@ function updateWorkerStats(stats: WorkerStats): void {
 
   const now = Date.now()
   if (now - lastRenderAt >= 1000) {
-    renderCombinedLine()
+    showProgress(progressState.completed, progressState.total, progressState.patched, progressState.other, progressState.startTime)
     lastRenderAt = now
   }
 }
 
 function updateProgress(completed: number, total: number, patched: number, other: number, startTime: number): void {
   progressState = { completed, total, patched, other, startTime }
-  renderCombinedLine()
+  showProgress(completed, total, patched, other, startTime)
   lastRenderAt = Date.now()
 }
 

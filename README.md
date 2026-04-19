@@ -6,38 +6,38 @@ Automated evaluation of opencode on the SWE-bench dataset.
 
 ```bash
 # Interactive mode (recommended)
-bun swebench/run.ts
+bun run.ts
 
 # Quick mode (default config)
-bun swebench/run.ts -q
+bun run.ts -q
 
 # Specify model
-bun swebench/run.ts -m anthropic/claude-sonnet-4-20250514
+bun run.ts -m anthropic/claude-sonnet-4-20250514
 ```
 
 ## Advanced Usage
 
 ```bash
 # Full parameter control
-bun swebench/index.ts \
+bun index.ts \
   --dataset lite \
   --model anthropic/claude-sonnet-4-20250514 \
   --concurrency 5 \
-  --output ./swebench/results \
+  --output ./results \
   --timeout 600
 
 # Test with limited instances
-bun swebench/index.ts \
+bun index.ts \
   --model anthropic/claude-sonnet-4-20250514 \
   --limit 10
 
 # Resume from checkpoint
-bun swebench/index.ts \
+bun index.ts \
   --model anthropic/claude-sonnet-4-20250514 \
-  --resume ./swebench/results/2026-01-26-abc123
+  --resume ./results/2026-01-26-abc123
 
 # Run specific instances
-bun swebench/index.ts \
+bun index.ts \
   --model anthropic/claude-sonnet-4-20250514 \
   --instances "astropy__astropy-12907,django__django-11039"
 ```
@@ -49,7 +49,7 @@ bun swebench/index.ts \
 | `--model` | `-m` | Model ID (provider/model) | Required |
 | `--dataset` | `-d` | Dataset: lite/verified/full | lite |
 | `--concurrency` | `-c` | Concurrency level | 3 |
-| `--output` | `-o` | Output directory | ./swebench/results |
+| `--output` | `-o` | Output directory | ./results |
 | `--timeout` | `-t` | Timeout (seconds) | 600 |
 | `--limit` | `-l` | Limit instance count | None |
 | `--resume` | `-r` | Resume directory | None |
@@ -81,7 +81,7 @@ bun swebench/index.ts \
 After completion, the output directory contains:
 
 ```
-swebench/results/2026-01-26-abc123/
+results/2026-01-26-abc123/
 ├── predictions.jsonl   # SWE-bench standard format for evaluation
 ├── report.json         # Detailed statistics report
 ├── checkpoint.json     # Checkpoint for resumable runs
@@ -121,18 +121,18 @@ The tool supports running the official SWE-bench evaluation harness after patch 
 
 ```bash
 # Run patch generation + evaluation in one command
-bun swebench/index.ts \
+bun index.ts \
   --model anthropic/claude-sonnet-4-20250514 \
   --limit 10 \
   --evaluate
 
 # Re-run evaluation on existing predictions
-bun swebench/index.ts \
+bun index.ts \
   --evaluate-only ./results/2026-04-18-xxx \
   --eval-method docker
 
 # Use Docker for evaluation (if Python swe-bench not installed)
-bun swebench/index.ts \
+bun index.ts \
   --model anthropic/claude-sonnet-4-20250514 \
   --evaluate \
   --eval-method docker
@@ -157,7 +157,12 @@ docker build -t swebench-test .
 
 If Python `swebench` package is not installed locally, the tool automatically falls back to Docker (if image exists).
 
-### Manual Evaluation (Alternative)
+Then run evaluation:
+```bash
+bun index.ts \
+  --evaluate-only ./results/2026-04-18-xxx \
+  --eval-method docker
+```
 
 The generated `predictions.jsonl` can also be evaluated manually:
 
@@ -168,7 +173,7 @@ pip install swebench
 # Run evaluation
 python -m swebench.harness.run_evaluation \
   --dataset_name princeton-nlp/SWE-bench_Lite \
-  --predictions_path ./swebench/results/xxx/predictions.jsonl \
+  --predictions_path ./results/xxx/predictions.jsonl \
   --run_id my_run
 ```
 

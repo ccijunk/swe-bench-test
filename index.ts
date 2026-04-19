@@ -24,7 +24,7 @@ export const CLI_OPTIONS = {
   output: {
     type: "string",
     short: "o",
-    default: "./swebench/results",
+    default: "./results",
   },
   timeout: {
     type: "string",

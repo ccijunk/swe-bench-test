@@ -92,7 +92,8 @@ function showProgress(
   const workers = Array.from(liveStats.entries())
     .map(([instanceId, stats]) => {
       const chars = stats.charCount >= 1000 ? `${Math.floor(stats.charCount / 1000)}K` : `${stats.charCount}`
-      return `${instanceId}(E:${stats.eventCount},C:${chars})`
+      const eventType = stats.lastEventType.length > 30 ? stats.lastEventType.slice(0, 30) : stats.lastEventType
+      return `${instanceId}(E:${stats.eventCount},C:${chars},t:${eventType})`
     })
     .join(" ")
 

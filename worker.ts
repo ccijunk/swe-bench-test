@@ -169,6 +169,13 @@ async function waitForCompletion(
           eventCount++
           charCount += eventStr.length
 
+          onStats?.({
+            instanceId,
+            eventCount,
+            charCount,
+            lastEventType: event.type,
+          })
+
           if (eventType === "session.idle" && event.properties?.sessionID === sessionId) {
             return
           }
@@ -180,13 +187,6 @@ async function waitForCompletion(
             }
             continue
           }
-
-          onStats?.({
-            instanceId,
-            eventCount,
-            charCount,
-            lastEventType: event.type,
-          })
 
           lastActivityAt = now
         }

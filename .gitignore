@@ -5,3 +5,8 @@ node_modules
 .venv
 logs
 alibaba-cn__glm-5.my_run.json
+alibaba-cn__glm-5.no_skill.json
+.gitignore
+alibaba-cn__glm-5.run_2.json
+alibaba-cn__glm-5.run_3.json
+alibaba-cn__glm-5.skill.json

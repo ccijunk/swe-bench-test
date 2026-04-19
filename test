@@ -1,0 +1,21 @@
+
+
+
+docker run --rm -v $(pwd):/app \
+  --env-file .env swebench-test \
+  --model alibaba-cn/glm-5 \
+  --instances astropy__astropy-14365 \
+  --timeout 600 \
+  --concurrency 1 
+
+
+docker run --rm -v $(pwd):/app \
+  -v /home/laeq/code/harness/superpowers/skills:/root/.config/opencode/skills \
+  --env-file .env swebench-test \
+  --model alibaba-cn/glm-5 \
+  --instances astropy__astropy-14365 \
+  --timeout 600 \
+  --concurrency 1 
+
+
+docker run --rm -v $(pwd):/app -v /home/laeq/code/harness/superpowers/skills:/root/.config/opencode/skills --env-file .env swebench-test --model alibaba-cn/glm-5 --dataset lite --timeout 600 --concurrency 2 --limit 5 

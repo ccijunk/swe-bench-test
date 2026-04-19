@@ -36,9 +36,8 @@ WORKDIR /app
 COPY ./ ./swebench/
 
 RUN mkdir -p /root/.local/share/opencode /root/.config/opencode
-RUN chmod +x ./swebench/entrypoint.sh
 
 # Install swebench for evaluation harness
 RUN python3 -m pip install swebench
 
-ENTRYPOINT ["./swebench/entrypoint.sh"]
+ENTRYPOINT ["bun", "swebench/entrypoint.ts"]

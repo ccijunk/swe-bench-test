@@ -1,22 +1,3 @@
-#!/usr/bin/env bun
-/**
- * SWE-bench Evaluation Tool
- *
- * Usage:
- *   bun run packages/opencode/script/swebench --model anthropic/claude-sonnet-4-20250514
- *
- * Options:
- *   --dataset    Dataset type: lite, verified, full (default: lite)
- *   --model      Model identifier (provider/model) (required)
- *   --concurrency Concurrency level (default: 3)
- *   --output     Output directory (default: ./swebench-results)
- *   --timeout    Timeout per instance in seconds (default: 600)
- *   --resume     Resume from directory
- *   --limit      Limit number of instances
- *   --instances  Run specific instance IDs only (comma-separated)
- *   --agent      Agent to use (default: build)
- */
-
 import { parseArgs } from "util"
 import path from "path"
 import fs from "fs/promises"
@@ -25,70 +6,70 @@ import { runEvaluation, mergeEvaluationResults } from "./evaluate"
 import { generateReport } from "./report"
 import type { RunConfig, EvalMethod, RunReport, InstanceResult } from "./types"
 
-const { values, positionals } = parseArgs({
-  args: Bun.argv.slice(2),
-  options: {
-    dataset: {
-      type: "string",
-      short: "d",
-      default: "lite",
-    },
-    model: {
-      type: "string",
-      short: "m",
-    },
-    concurrency: {
-      type: "string",
-      short: "c",
-      default: "3",
-    },
-    output: {
-      type: "string",
-      short: "o",
-      default: "./swebench/results",
-    },
-    timeout: {
-      type: "string",
-      short: "t",
-      default: "600",
-    },
-    resume: {
-      type: "string",
-      short: "r",
-    },
-    limit: {
-      type: "string",
-      short: "l",
-    },
-    instances: {
-      type: "string",
-      short: "i",
-    },
-    agent: {
-      type: "string",
-      short: "a",
-      default: "build",
-    },
-    evaluate: {
-      type: "boolean",
-      default: false,
-    },
-    "evaluate-only": {
-      type: "string",
-    },
-    "eval-method": {
-      type: "string",
-      default: "python",
-    },
-    help: {
-      type: "boolean",
-      short: "h",
-    },
+export const CLI_OPTIONS = {
+  dataset: {
+    type: "string",
+    short: "d",
+    default: "lite",
   },
-  allowPositionals: true,
-})
+  model: {
+    type: "string",
+    short: "m",
+  },
+  concurrency: {
+    type: "string",
+    short: "c",
+    default: "3",
+  },
+  output: {
+    type: "string",
+    short: "o",
+    default: "./swebench/results",
+  },
+  timeout: {
+    type: "string",
+    short: "t",
+    default: "600",
+  },
+  resume: {
+    type: "string",
+    short: "r",
+  },
+  limit: {
+    type: "string",
+    short: "l",
+  },
+  instances: {
+    type: "string",
+    short: "i",
+  },
+  agent: {
+    type: "string",
+    short: "a",
+    default: "build",
+  },
+  evaluate: {
+    type: "boolean",
+    default: false,
+  },
+  "evaluate-only": {
+    type: "string",
+  },
+  "eval-method": {
+    type: "string",
+    default: "python",
+  },
+  help: {
+    type: "boolean",
+    short: "h",
+  },
+} as const
 
-function showHelp() {
+export function parseCliArgs(argv: string[]) {
+  return parseArgs({ args: argv, options: CLI_OPTIONS, allowPositionals: true })
+}
+
+export function showHelp() {
   console.log(`
 SWE-bench Evaluation Tool for opencode
 
@@ -138,13 +119,25 @@ Examples:
 `)
 }
 
-async function main() {
+async function findLatestRunId(outputDir: string): Promise<string> {
+  try {
+    const entries = await fs.readdir(outputDir)
+    const dirs = entries.filter((e) => /^\d{4}-\d{2}-\d{2}-/.test(e))
+    if (dirs.length === 0) {
+      throw new Error(`No run directories found in ${outputDir}. Expected directories matching YYYY-MM-DD-* pattern`)
+    }
+    return dirs.sort().pop()!
+  } catch (e) {
+    throw new Error(`Failed to find run directory in ${outputDir}: ${e instanceof Error ? e.message : e}`)
+  }
+}
+
+export async function main(values: Record<string, any>, positionals: string[]): Promise<void> {
   if (values.help) {
     showHelp()
     process.exit(0)
   }
 
-  // Handle --evaluate-only mode
   if (values["evaluate-only"]) {
     const runDir = path.resolve(values["evaluate-only"])
     const dataset = (values.dataset || "lite") as "lite" | "verified" | "full"
@@ -165,14 +158,12 @@ async function main() {
     console.log()
 
     try {
-      // Load existing report or create minimal one
       let report: RunReport
       const reportPath = path.join(runDir, "report.json")
       try {
         const content = await fs.readFile(reportPath, "utf-8")
         report = JSON.parse(content)
       } catch {
-        // Create minimal report from predictions.jsonl
         const predictionsPath = path.join(runDir, "predictions.jsonl")
         const predictions = await fs.readFile(predictionsPath, "utf-8")
         const lines = predictions.trim().split("\n")
@@ -197,10 +188,8 @@ async function main() {
         })
       }
 
-      // Run evaluation
       const evalOutput = await runEvaluation(runDir, dataset, evalMethod)
 
-      // Merge results
       const mergedReport = mergeEvaluationResults(report, evalOutput.results)
       await fs.writeFile(reportPath, JSON.stringify(mergedReport, null, 2))
 
@@ -217,7 +206,6 @@ async function main() {
     }
   }
 
-  // Normal mode - require model
   if (!values.model) {
     console.error("Error: --model is required")
     console.error("Run with --help for usage information")
@@ -250,13 +238,11 @@ async function main() {
     evalMethod: evalMethodValue as EvalMethod,
   }
 
-  // Validate concurrency
   if (config.concurrency < 1 || config.concurrency > 20) {
     console.error("Error: Concurrency must be between 1 and 20")
     process.exit(1)
   }
 
-  // Validate timeout
   if (config.timeout < 60000) {
     console.error("Error: Timeout must be at least 60 seconds")
     process.exit(1)
@@ -265,7 +251,6 @@ async function main() {
   try {
     await run(config)
     
-    // Run evaluation if --evaluate flag was set
     if (config.evaluate) {
       console.log("\n=== Running Evaluation ===")
       const runId = config.resume ? path.basename(config.resume) : await findLatestRunId(config.outputDir)
@@ -273,7 +258,6 @@ async function main() {
       
       const evalOutput = await runEvaluation(runDir, config.dataset, config.evalMethod || "python")
       
-      // Load and merge report
       const reportPath = path.join(runDir, "report.json")
       const content = await fs.readFile(reportPath, "utf-8")
       const report = JSON.parse(content)
@@ -294,17 +278,7 @@ async function main() {
   }
 }
 
-async function findLatestRunId(outputDir: string): Promise<string> {
-  try {
-    const entries = await fs.readdir(outputDir)
-    const dirs = entries.filter((e) => /^\d{4}-\d{2}-\d{2}-/.test(e))
-    if (dirs.length === 0) {
-      throw new Error(`No run directories found in ${outputDir}. Expected directories matching YYYY-MM-DD-* pattern`)
-    }
-    return dirs.sort().pop()!
-  } catch (e) {
-    throw new Error(`Failed to find run directory in ${outputDir}: ${e instanceof Error ? e.message : e}`)
-  }
+if (import.meta.main) {
+  const { values, positionals } = parseCliArgs(Bun.argv.slice(2))
+  main(values, positionals)
 }
-
-main()

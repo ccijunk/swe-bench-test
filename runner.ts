@@ -65,7 +65,7 @@ function createPortAllocator(portPool: number[]) {
 
 const liveStats = new Map<string, { eventCount: number; charCount: number; lastEventType: string }>()
 let lastRenderAt = 0
-let progressState = { completed: 0, total: 0, patched: 0, other: 0, startTime: 0 }
+let progressState = { completed: 0, total: 0, patched: 0, other: 0, startTime: Date.now() }
 
 function formatDuration(ms: number): string {
   const seconds = Math.floor(ms / 1000)

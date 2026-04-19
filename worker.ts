@@ -169,13 +169,6 @@ async function waitForCompletion(
           eventCount++
           charCount += eventStr.length
 
-          onStats?.({
-            instanceId,
-            eventCount,
-            charCount,
-            lastEventType: event.type,
-          })
-
           if (eventType === "session.idle" && event.properties?.sessionID === sessionId) {
             return
           }
@@ -187,6 +180,13 @@ async function waitForCompletion(
             }
             continue
           }
+
+          onStats?.({
+            instanceId,
+            eventCount,
+            charCount,
+            lastEventType: event.type,
+          })
 
           lastActivityAt = now
         }
@@ -367,7 +367,7 @@ export async function processInstance(
     
     const { result, error, ctx } = await attempt(instance, config, retryPort, start, onStats).catch(async (e) => {
       const msg = e instanceof Error ? e.message : String(e)
-      return { error: msg } as { error: string; ctx?: Context }
+      return { error: msg, result: undefined, ctx: undefined };
     })
 
     if (result?.patch) {

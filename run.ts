@@ -3,7 +3,7 @@
  * SWE-bench Quick Start - Interactive launcher
  *
  * Run directly:
- *   bun swebench/run.ts
+ *   bun run.ts
  *
  * Will enter interactive mode to guide configuration.
  */
@@ -110,7 +110,7 @@ async function interactiveMode(): Promise<RunConfig> {
     dataset: dataset.id,
     model: modelId,
     concurrency,
-    outputDir: "./swebench/results",
+    outputDir: "./results",
     timeout: 10 * 60 * 1000, // 10 minutes
     limit,
   }
@@ -122,7 +122,7 @@ async function quickMode(model?: string): Promise<RunConfig> {
     dataset: "lite",
     model: model || "opencode/big-pickle",
     concurrency: 2,
-    outputDir: "./swebench/results",
+    outputDir: "./results",
     timeout: 10 * 60 * 1000,
     limit: 2, // Smoke test
   }
@@ -153,23 +153,23 @@ async function main() {
 SWE-bench Evaluation Tool
 
 Usage:
-  bun swebench/run.ts              Interactive mode (recommended)
-  bun swebench/run.ts -q           Quick mode (default config)
-  bun swebench/run.ts -m <model>   Quick start with model
+  bun run.ts              Interactive mode (recommended)
+  bun run.ts -q           Quick mode (default config)
+  bun run.ts -m <model>   Quick start with model
 
 Examples:
-  bun swebench/run.ts
-  bun swebench/run.ts -q
-  bun swebench/run.ts -m anthropic/claude-sonnet-4-20250514
+  bun run.ts
+  bun run.ts -q
+  bun run.ts -m anthropic/claude-sonnet-4-20250514
 
 Advanced usage (more options):
-  bun swebench/index.ts --help
+  bun index.ts --help
 `)
     process.exit(0)
   } else {
     // Pass to full CLI
     const { spawn } = await import("bun")
-    const proc = spawn(["bun", "swebench/index.ts", ...args], {
+    const proc = spawn(["bun", "index.ts", ...args], {
       cwd: process.cwd(),
       stdio: ["inherit", "inherit", "inherit"],
     })

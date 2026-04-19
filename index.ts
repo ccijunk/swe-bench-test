@@ -74,14 +74,14 @@ export function showHelp() {
 SWE-bench Evaluation Tool for opencode
 
 Usage:
-  bun run packages/opencode/script/swebench --model <provider/model> [options]
+  bun index.ts --model <provider/model> [options]
 
 Options:
   -m, --model <model>       Model to use (required), format: provider/model
                             Examples: anthropic/claude-sonnet-4-20250514, openai/gpt-4o
   -d, --dataset <dataset>   Dataset to use: lite, verified, full (default: lite)
   -c, --concurrency <n>     Number of parallel workers (default: 3)
-  -o, --output <dir>        Output directory (default: ./swebench-results)
+  -o, --output <dir>        Output directory (default: ./results)
   -t, --timeout <seconds>   Timeout per instance in seconds (default: 600)
   -r, --resume <dir>        Resume from a previous run directory
   -l, --limit <n>           Limit number of instances to process
@@ -94,27 +94,27 @@ Options:
 
 Examples:
   # Basic usage with Claude
-  bun run packages/opencode/script/swebench --model anthropic/claude-sonnet-4-20250514
+  bun index.ts --model anthropic/claude-sonnet-4-20250514
 
   # Run with higher concurrency and custom output
-  bun run packages/opencode/script/swebench \\
-    --model anthropic/claude-sonnet-4-20250514 \\
-    --concurrency 5 \\
+  bun index.ts \
+    --model anthropic/claude-sonnet-4-20250514 \
+    --concurrency 5 \
     --output ./my-results
 
   # Test with only 10 instances
-  bun run packages/opencode/script/swebench \\
-    --model anthropic/claude-sonnet-4-20250514 \\
+  bun index.ts \
+    --model anthropic/claude-sonnet-4-20250514 \
     --limit 10
 
   # Resume a previous run
-  bun run packages/opencode/script/swebench \\
-    --model anthropic/claude-sonnet-4-20250514 \\
-    --resume ./swebench-results/2026-01-26-abc123
+  bun index.ts \
+    --model anthropic/claude-sonnet-4-20250514 \
+    --resume ./results/2026-01-26-abc123
 
   # Run specific instances
-  bun run packages/opencode/script/swebench \\
-    --model anthropic/claude-sonnet-4-20250514 \\
+  bun index.ts \
+    --model anthropic/claude-sonnet-4-20250514 \
     --instances "astropy__astropy-12907,django__django-11039"
 `)
 }
@@ -228,11 +228,11 @@ export async function main(values: Record<string, any>, positionals: string[]): 
     dataset,
     model: values.model,
     concurrency: parseInt(values.concurrency || "3", 10),
-    outputDir: values.output || "./swebench/results",
+    outputDir: values.output || "./results",
     timeout: parseInt(values.timeout || "600", 10) * 1000,
     resume: values.resume,
     limit: values.limit ? parseInt(values.limit, 10) : undefined,
-    instances: values.instances ? values.instances.split(",").map((s) => s.trim()) : undefined,
+    instances: values.instances ? values.instances.split(",").map((s: string) => s.trim()) : undefined,
     agent: values.agent || "build",
     evaluate: values.evaluate,
     evalMethod: evalMethodValue as EvalMethod,

@@ -10,6 +10,13 @@ import os from "os"
 import type { SWEInstance, RunConfig, InstanceResult } from "./types"
 import { buildPrompt } from "./prompt"
 
+class InactivityError extends Error {
+  constructor(message = "Session became inactive before producing a patch") {
+    super(message)
+    this.name = "InactivityError"
+  }
+}
+
 const MAX_RETRIES = 3
 
 interface Context {
@@ -109,13 +116,12 @@ async function startServer(dir: string, port: number): Promise<{ proc: Subproces
 
 /** Wait for session completion */
 async function waitForCompletion(serverUrl: string, sessionId: string, timeout: number): Promise<void> {
-  console.log(`[worker] Waiting for session ${sessionId} completion (timeout: ${timeout}ms)`)
-  
   const controller = new AbortController()
-  const timeoutId = setTimeout(() => {
-    console.log(`[worker] Timeout reached, aborting`)
-    controller.abort()
-  }, timeout)
+  const timeoutId = setTimeout(() => controller.abort(), timeout)
+  const heartbeatWindowMs = 60000
+
+  let lastActivityAt = Date.now()
+  let sawHeartbeat = false
 
   try {
     const response = await fetch(`${serverUrl}/event`, {
@@ -127,36 +133,42 @@ async function waitForCompletion(serverUrl: string, sessionId: string, timeout: 
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
     let buffer = ""
-    let eventCount = 0
 
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
 
-      // Use stream: true to handle multi-byte character boundaries
       buffer += decoder.decode(value, { stream: true })
-
-      // SSE messages are separated by double newlines
       const messages = buffer.split("\n\n")
-      buffer = messages.pop() || "" // Keep incomplete message
+      buffer = messages.pop() || ""
 
       for (const message of messages) {
         for (const line of message.split("\n")) {
           if (!line.startsWith("data:")) continue
-          try {
-            const event = JSON.parse(line.slice(5).trim())
-            eventCount++
-            const eventStr = JSON.stringify(event)
-            console.log(`[worker] Event #${eventCount}: ${event.type} (${eventStr.length} chars)`)
-            if (event.type === "session.idle" && event.properties?.sessionID === sessionId) {
-              console.log(`[worker] Session ${sessionId} is idle - completion detected`)
-              return
-            }
-          } catch {
-            // ignore parse errors
+
+          const event = JSON.parse(line.slice(5).trim())
+          const eventType = event.type
+          const now = Date.now()
+
+          if (eventType === "session.idle" && event.properties?.sessionID === sessionId) {
+            return
           }
+
+          if (eventType === "heartbeat") {
+            sawHeartbeat = true
+            if (now - lastActivityAt >= heartbeatWindowMs) {
+              throw new InactivityError(`Only heartbeat events received for ${heartbeatWindowMs}ms`)
+            }
+            continue
+          }
+
+          lastActivityAt = now
         }
       }
+    }
+
+    if (sawHeartbeat) {
+      throw new InactivityError("Event stream ended after heartbeat without session idle")
     }
   } finally {
     clearTimeout(timeoutId)
@@ -264,29 +276,45 @@ async function attempt(
 
   console.log(`[worker] Prompt accepted asynchronously`)
 
-  const elapsed = Date.now() - startTime
-  const remaining = config.timeout - elapsed
-  await waitForCompletion(url, session.id, remaining)
+  let patch = ""
+  let needsFollowUp = false
+
+  try {
+    const elapsed = Date.now() - startTime
+    const remaining = config.timeout - elapsed
+    await waitForCompletion(url, session.id, remaining)
+  } catch (error) {
+    if (error instanceof InactivityError) {
+      needsFollowUp = true
+    } else {
+      throw error
+    }
+  }
 
   console.log(`[worker] Extracting patch from ${dir}`)
-  let patch = await extractPatch(dir)
+  patch = await extractPatch(dir)
   console.log(`[worker] Patch length: ${patch.length} chars`)
-  
-  // Follow-up loop if empty patch
+
   for (const followUp of FOLLOW_UP_PROMPTS) {
-    if (patch) break
-    
+    if (patch && !needsFollowUp) break
+    needsFollowUp = false
+
     const elapsed = Date.now() - startTime
     const remaining = config.timeout - elapsed
     if (remaining < 60000) {
       console.log(`[worker] Not enough time for follow-up (${remaining}ms remaining)`)
       break
     }
-    
-    console.log(`[worker] Empty patch, sending follow-up`)
+
+    console.log(`[worker] Empty patch or inactivity, sending follow-up`)
     await sendFollowUp(url, session.id, followUp, remaining)
-    await waitForCompletion(url, session.id, remaining)
-    
+
+    try {
+      await waitForCompletion(url, session.id, remaining)
+    } catch (error) {
+      if (!(error instanceof InactivityError)) throw error
+    }
+
     patch = await extractPatch(dir)
     console.log(`[worker] After follow-up, patch length: ${patch.length} chars`)
   }

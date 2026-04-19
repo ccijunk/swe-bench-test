@@ -5,7 +5,7 @@
 import path from "path"
 import fs from "fs/promises"
 import { spawn } from "bun"
-import type { EvaluationOutput, EvalInstanceResult, EvalMethod, RunReport, InstanceResult } from "./types"
+import type { EvaluationOutput, EvalInstanceResult, RunReport, InstanceResult } from "./types"
 import { DATASETS } from "./types"
 
 const EVAL_TIMEOUT = 30 * 60 * 1000 // 30 minutes per evaluation run
@@ -69,14 +69,17 @@ async function runEvaluationPython(
     cmd: [
       "python",
       "-m",
-      "swebench.evaluate",
-      "--predictions_file",
+      "swebench.harness.run_evaluation",
+      "--predictions_path",
       predictionsFile,
-      "--swe_bench_tasks",
+      "--dataset_name",
       datasetInfo.name,
-      "--log_dir",
+      "--split",
+      datasetInfo.split,
+      "--report_dir",
       logDir,
-      "--test_all",
+      "--run_id",
+      "eval",
     ],
     stdout: "pipe",
     stderr: "pipe",
@@ -139,11 +142,14 @@ async function runEvaluationDocker(
 
   // Use local Docker image (built from Dockerfile in this project)
   // Run swebench Python evaluation inside container
+  // Mount Docker socket so swebench can spawn test containers on host
   const proc = spawn({
     cmd: [
       "docker",
       "run",
       "--rm",
+      "-v",
+      "/var/run/docker.sock:/var/run/docker.sock",
       "-v",
       `${path.dirname(predictionsFile)}:/data`,
       "-v",
@@ -152,14 +158,19 @@ async function runEvaluationDocker(
       "python3",
       "swebench-test:latest",
       "-m",
-      "swebench.evaluate",
-      "--predictions_file",
+      "swebench.harness.run_evaluation",
+      "--predictions_path",
       `/data/${path.basename(predictionsFile)}`,
-      "--swe_bench_tasks",
+      "--dataset_name",
       datasetInfo.name,
-      "--log_dir",
+      "--split",
+      datasetInfo.split,
+      "--report_dir",
       "/eval_logs",
-      "--test_all",
+      "--run_id",
+      "eval",
+      "--max_workers",
+      "1",
     ],
     stdout: "pipe",
     stderr: "pipe",
@@ -250,7 +261,6 @@ export function parseEvaluationOutput(rawOutput: string): EvalInstanceResult[] {
 export async function runEvaluation(
   runDir: string,
   dataset: string,
-  method: EvalMethod = "python",
 ): Promise<EvaluationOutput> {
   const predictionsFile = path.join(runDir, "predictions.jsonl")
 
@@ -264,24 +274,16 @@ export async function runEvaluation(
     throw new Error(`No predictions found at ${predictionsFile}: ${e instanceof Error ? e.message : e}`)
   }
 
-  // Determine evaluation method
-  let evalMethod = method
-  if (method === "python") {
-    const hasPython = await checkPythonPackage()
-    if (!hasPython) {
-      const hasImage = await checkDockerImage()
-      if (hasImage) {
-        console.log("Python swe-bench not available, falling back to Docker")
-        evalMethod = "docker"
-      } else {
-        throw new Error("Python swe-bench not installed. Install with: pip install swebench\nOr build Docker image with: docker build -t swebench-test .")
-      }
-    }
-  } else if (method === "docker") {
+  // Auto-select evaluation method: prefer Python, fallback to Docker
+  const hasPython = await checkPythonPackage()
+  const evalMethod = hasPython ? "python" : "docker"
+
+  if (evalMethod === "docker") {
     const hasImage = await checkDockerImage()
     if (!hasImage) {
-      throw new Error("Docker image 'swebench-test:latest' not found. Build it with: docker build -t swebench-test .")
+      throw new Error("Python swe-bench not installed. Install with: pip install swebench\nOr build Docker image with: docker build -t swebench-test .")
     }
+    console.log("Python swe-bench not available, falling back to Docker")
   }
 
   console.log(`Running evaluation using ${evalMethod}...`)
@@ -296,6 +298,34 @@ export async function runEvaluation(
     path.join(runDir, "evaluation.json"),
     JSON.stringify(output, null, 2),
   )
+
+  // Read harness report.json from eval_logs directory
+  const harnessReportPath = path.join(runDir, "eval_logs", "report.json")
+  try {
+    const harnessReport = await fs.readFile(harnessReportPath, "utf-8")
+    const parsedReport = JSON.parse(harnessReport)
+    
+    // Extract instance results from harness report
+    const harnessResults: EvalInstanceResult[] = []
+    if (parsedReport && parsedReport.results) {
+      for (const [instanceId, result] of Object.entries(parsedReport.results)) {
+        harnessResults.push({
+          instance_id: instanceId,
+          resolved: (result as any).resolved === true,
+          error: (result as any).error || undefined,
+        })
+      }
+    }
+    
+    // Update output with parsed results from harness report
+    output.results = harnessResults
+    await fs.writeFile(
+      path.join(runDir, "evaluation.json"),
+      JSON.stringify(output, null, 2),
+    )
+  } catch {
+    // If no harness report, use stdout parsed results
+  }
 
   return output
 }

@@ -45,10 +45,6 @@ export interface RunConfig {
   agent?: string
   /** Run evaluation after patch generation */
   evaluate?: boolean
-  /** Run evaluation only on existing run directory */
-  evaluateOnly?: string
-  /** Evaluation method: python or docker */
-  evalMethod?: EvalMethod
 }
 
 /** Result for a single instance */
@@ -128,9 +124,6 @@ export interface EvalInstanceResult {
   /** Error message if evaluation failed for this instance */
   error?: string
 }
-
-/** Evaluation method preference */
-export type EvalMethod = "python" | "docker"
 
 /** Dataset information */
 export const DATASETS = {

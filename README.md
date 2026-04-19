@@ -57,7 +57,6 @@ bun index.ts \
 | `--agent` | `-a` | Agent name | build |
 | `--evaluate` | | Run evaluation after patch generation | false |
 | `--evaluate-only` | | Run evaluation only on existing run | None |
-| `--eval-method` | | Evaluation method: python/docker | python |
 
 ## Datasets
 
@@ -128,43 +127,14 @@ bun index.ts \
 
 # Re-run evaluation on existing predictions
 bun index.ts \
-  --evaluate-only ./results/2026-04-18-xxx \
-  --eval-method docker
-
-# Use Docker for evaluation (if Python swe-bench not installed)
-bun index.ts \
-  --model anthropic/claude-sonnet-4-20250514 \
-  --evaluate \
-  --eval-method docker
+  --evaluate-only ./results/2026-04-18-xxx
 ```
 
-### Evaluation Method
+Evaluation method is auto-selected:
+- **Python** if `swebench` package is installed locally
+- **Docker** if Python not available (requires `docker build -t swebench-test .` first)
 
-| Method | Description |
-|--------|-------------|
-| `python` | Uses `swebench` Python package locally or inside Docker container |
-| `docker` | Uses Docker container with `swebench` pre-installed (requires building image first) |
-
-#### Docker Evaluation Prerequisites
-
-For `--eval-method docker`, build the Docker image first:
-
-```bash
-docker build -t swebench-test .
-```
-
-**Note:** Docker evaluation mounts `/var/run/docker.sock` so swebench can spawn test containers. This requires Docker on the host machine.
-
-If Python `swebench` package is not installed locally, the tool automatically falls back to Docker (if image exists).
-
-Then run evaluation:
-```bash
-bun index.ts \
-  --evaluate-only ./results/2026-04-18-xxx \
-  --eval-method docker
-```
-
-The generated `predictions.jsonl` can also be evaluated manually:
+### Manual Evaluation (Alternative)
 
 ```bash
 # Install swebench

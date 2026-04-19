@@ -4,7 +4,7 @@ import fs from "fs/promises"
 import { run } from "./runner"
 import { runEvaluation, mergeEvaluationResults } from "./evaluate"
 import { generateReport } from "./report"
-import type { RunConfig, EvalMethod, RunReport, InstanceResult } from "./types"
+import type { RunConfig, RunReport, InstanceResult } from "./types"
 
 export const CLI_OPTIONS = {
   dataset: {
@@ -55,10 +55,6 @@ export const CLI_OPTIONS = {
   "evaluate-only": {
     type: "string",
   },
-  "eval-method": {
-    type: "string",
-    default: "python",
-  },
   help: {
     type: "boolean",
     short: "h",
@@ -89,7 +85,6 @@ Options:
   -a, --agent <agent>       Agent to use (default: build)
   --evaluate                Run evaluation harness after patch generation
   --evaluate-only <dir>     Run evaluation only on existing run directory
-  --eval-method <method>    Evaluation method: python (default) or docker
   -h, --help                Show this help message
 
 Examples:
@@ -145,16 +140,10 @@ export async function main(values: Record<string, any>, positionals: string[]): 
       console.error(`Error: Invalid dataset "${dataset}". Must be one of: lite, verified, full`)
       process.exit(1)
     }
-    const evalMethod = (values["eval-method"] ?? "python") as "python" | "docker"
-    if (evalMethod !== "python" && evalMethod !== "docker") {
-      console.error(`Error: Invalid eval-method "${evalMethod}". Must be python or docker`)
-      process.exit(1)
-    }
 
     console.log(`\n=== Evaluation Only Mode ===`)
     console.log(`Run Directory: ${runDir}`)
     console.log(`Dataset: ${dataset}`)
-    console.log(`Method: ${evalMethod}`)
     console.log()
 
     try {
@@ -188,7 +177,7 @@ export async function main(values: Record<string, any>, positionals: string[]): 
         })
       }
 
-      const evalOutput = await runEvaluation(runDir, dataset, evalMethod)
+      const evalOutput = await runEvaluation(runDir, dataset)
 
       const mergedReport = mergeEvaluationResults(report, evalOutput.results)
       await fs.writeFile(reportPath, JSON.stringify(mergedReport, null, 2))
@@ -218,12 +207,6 @@ export async function main(values: Record<string, any>, positionals: string[]): 
     process.exit(1)
   }
 
-  const evalMethodValue = values["eval-method"] ?? "python"
-  if (evalMethodValue !== "python" && evalMethodValue !== "docker") {
-    console.error(`Error: Invalid eval-method "${evalMethodValue}". Must be python or docker`)
-    process.exit(1)
-  }
-
   const config: RunConfig = {
     dataset,
     model: values.model,
@@ -235,7 +218,6 @@ export async function main(values: Record<string, any>, positionals: string[]): 
     instances: values.instances ? values.instances.split(",").map((s: string) => s.trim()) : undefined,
     agent: values.agent || "build",
     evaluate: values.evaluate,
-    evalMethod: evalMethodValue as EvalMethod,
   }
 
   if (config.concurrency < 1 || config.concurrency > 20) {
@@ -256,7 +238,7 @@ export async function main(values: Record<string, any>, positionals: string[]): 
       const runId = config.resume ? path.basename(config.resume) : await findLatestRunId(config.outputDir)
       const runDir = path.join(config.outputDir, runId)
       
-      const evalOutput = await runEvaluation(runDir, config.dataset, config.evalMethod || "python")
+      const evalOutput = await runEvaluation(runDir, config.dataset)
       
       const reportPath = path.join(runDir, "report.json")
       const content = await fs.readFile(reportPath, "utf-8")

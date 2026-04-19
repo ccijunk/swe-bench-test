@@ -11,6 +11,58 @@ import { generateReport } from "./report"
 
 const BASE_PORT = 14096
 
+function createPortPool(concurrency: number): number[] {
+  return Array.from({ length: concurrency }, (_, i) => BASE_PORT + i)
+}
+
+function createPortAllocator(portPool: number[]) {
+  const activePorts = new Set<number>()
+  const waiters: Array<() => void> = []
+  let locked = false
+
+  const acquireLock = async (): Promise<void> => {
+    if (!locked) {
+      locked = true
+      return
+    }
+    await new Promise<void>((resolve) => waiters.push(resolve))
+  }
+
+  const releaseLock = (): void => {
+    const next = waiters.shift()
+    if (next) {
+      next()
+      return
+    }
+    locked = false
+  }
+
+  return {
+    async acquirePort(): Promise<number> {
+      await acquireLock()
+      try {
+        for (const port of portPool) {
+          if (!activePorts.has(port)) {
+            activePorts.add(port)
+            return port
+          }
+        }
+        throw new Error("No available ports")
+      } finally {
+        releaseLock()
+      }
+    },
+    async releasePort(port: number): Promise<void> {
+      await acquireLock()
+      try {
+        activePorts.delete(port)
+      } finally {
+        releaseLock()
+      }
+    },
+  }
+}
+
 const liveStats = new Map<string, { eventCount: number; charCount: number; lastEventType: string }>()
 let lastRenderAt = 0
 
@@ -159,13 +211,19 @@ export async function run(config: RunConfig): Promise<void> {
   let patched = results.filter((r) => r.status === "patched").length
   let other = results.filter((r) => r.status !== "patched").length
 
-  // Allocate ports: each worker uses independent port
-  const portPool = Array.from({ length: config.concurrency }, (_, i) => BASE_PORT + i)
+  // Allocate ports: use port allocator for safe concurrent access
+  const portPool = createPortPool(config.concurrency)
+  const portAllocator = createPortAllocator(portPool)
 
   // Process single instance
-  const processOne = async (instance: SWEInstance, idx: number): Promise<InstanceResult> => {
-    const port = portPool[idx % portPool.length]
-    const result = await processInstance(instance, config, port, updateWorkerStats)
+  const processOne = async (instance: SWEInstance): Promise<InstanceResult> => {
+    const port = await portAllocator.acquirePort()
+    let result: InstanceResult
+    try {
+      result = await processInstance(instance, config, port, updateWorkerStats)
+    } finally {
+      await portAllocator.releasePort(port)
+    }
 
     liveStats.delete(instance.instance_id)
 
@@ -199,9 +257,8 @@ export async function run(config: RunConfig): Promise<void> {
   // Concurrency control: use Promise pool
   const executing = new Set<Promise<InstanceResult>>()
 
-  for (let i = 0; i < instances.length; i++) {
-    const instance = instances[i]
-    const promise = processOne(instance, i).finally(() => executing.delete(promise))
+  for (const instance of instances) {
+    const promise = processOne(instance).finally(() => executing.delete(promise))
     executing.add(promise)
 
     if (executing.size >= config.concurrency) {

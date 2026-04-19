@@ -38,6 +38,21 @@ async function checkDocker(): Promise<boolean> {
   }
 }
 
+/** Check if swebench-test Docker image exists */
+async function checkDockerImage(): Promise<boolean> {
+  try {
+    const proc = spawn({
+      cmd: ["docker", "image", "inspect", "swebench-test:latest"],
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+    const exitCode = await proc.exited
+    return exitCode === 0
+  } catch {
+    return false
+  }
+}
+
 /** Run evaluation using Python CLI */
 async function runEvaluationPython(
   predictionsFile: string,
@@ -116,26 +131,35 @@ async function runEvaluationDocker(
   dataset: string,
   runDir: string,
 ): Promise<EvaluationOutput> {
+  const datasetInfo = DATASETS[dataset as keyof typeof DATASETS]
   const logDir = path.join(runDir, "eval_logs")
   await fs.mkdir(logDir, { recursive: true })
 
   const startTime = Date.now()
 
+  // Use local Docker image (built from Dockerfile in this project)
+  // Run swebench Python evaluation inside container
   const proc = spawn({
     cmd: [
       "docker",
       "run",
       "--rm",
       "-v",
-      `${predictionsFile}:/predictions.jsonl`,
+      `${path.dirname(predictionsFile)}:/data`,
       "-v",
       `${logDir}:/eval_logs`,
-      "sweagent/swe-bench:latest",
-      "evaluate",
+      "--entrypoint",
+      "python3",
+      "swebench-test:latest",
+      "-m",
+      "swebench.evaluate",
       "--predictions_file",
-      "/predictions.jsonl",
-      "--dataset",
-      dataset,
+      `/data/${path.basename(predictionsFile)}`,
+      "--swe_bench_tasks",
+      datasetInfo.name,
+      "--log_dir",
+      "/eval_logs",
+      "--test_all",
     ],
     stdout: "pipe",
     stderr: "pipe",
@@ -245,13 +269,18 @@ export async function runEvaluation(
   if (method === "python") {
     const hasPython = await checkPythonPackage()
     if (!hasPython) {
-      const hasDocker = await checkDocker()
-      if (hasDocker) {
+      const hasImage = await checkDockerImage()
+      if (hasImage) {
         console.log("Python swe-bench not available, falling back to Docker")
         evalMethod = "docker"
       } else {
-        throw new Error("Neither Python swe-bench nor Docker available for evaluation")
+        throw new Error("Python swe-bench not installed. Install with: pip install swebench\nOr build Docker image with: docker build -t swebench-test .")
       }
+    }
+  } else if (method === "docker") {
+    const hasImage = await checkDockerImage()
+    if (!hasImage) {
+      throw new Error("Docker image 'swebench-test:latest' not found. Build it with: docker build -t swebench-test .")
     }
   }
 

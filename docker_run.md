@@ -3,11 +3,11 @@
 ## Build
 
 ```bash
-cd /home/laeq/code/swe-bench/opencode
-docker build -f swebench/Dockerfile -t swebench-test .
+cd /home/laeq/code/swe-bench/swebench-test
+docker build -t swebench-test .
 ```
 
-docker build -t swebench-test .
+Note: Building the image installs the `swebench` Python package, which is required for Docker-based evaluation.
 
 ## Run
 
@@ -55,24 +55,25 @@ docker run -e DASHSCOPE_API_KEY=sk-your-key \
 ### Evaluation Parameters
 
 ```bash
-# Run with evaluation enabled
+# Run with evaluation enabled (requires swebench package)
 docker run -e DASHSCOPE_API_KEY=sk-your-key \
   -e MODEL=alibaba-cn/glm-5 \
   -e EVALUATE=true \
   swebench-test
 
-# Use Docker method for evaluation (nested Docker)
+# Evaluation method: python (runs in container) or docker (not recommended for nested Docker)
 docker run -e DASHSCOPE_API_KEY=sk-your-key \
-  -e MODEL=alibaba-cn/glm-5 \
   -e EVALUATE=true \
-  -e EVAL_METHOD=docker \
+  -e EVAL_METHOD=python \
   swebench-test
 ```
 
 | Environment Variable | Description | Default |
 |---------------------|-------------|---------|
 | `EVALUATE` | Run evaluation after patch generation | false |
-| `EVAL_METHOD` | Evaluation method: python/docker | python |
+| `EVAL_METHOD` | Evaluation method: python (runs inside container) | python |
+
+**Note:** Docker evaluation method runs inside the container using the `swebench` Python package installed during build.
 
 ## Output
 

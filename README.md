@@ -127,8 +127,10 @@ bun swebench/index.ts \
   --evaluate
 
 # Re-run evaluation on existing predictions
-bun swebench/index.ts \
-  --evaluate-only ./swebench/results/2026-01-26-abc123
+
+bun ./index.ts \
+  --evaluate-only ./results/2026-04-18-69h16v\
+  --eval-method docker
 
 # Use Docker for evaluation (if Python swe-bench not installed)
 bun swebench/index.ts \
@@ -141,10 +143,26 @@ bun swebench/index.ts \
 
 | Method | Description |
 |--------|-------------|
-| `python` | Uses local `swebench` Python package (default, faster) |
-| `docker` | Uses official SWE-bench Docker container |
+| `python` | Uses `swebench` Python package locally or inside Docker container |
+| `docker` | Uses Docker container with `swebench` pre-installed (requires building image first) |
 
-If Python method fails (package not installed), automatically falls back to Docker.
+#### Docker Evaluation Prerequisites
+
+For `--eval-method docker`, build the Docker image first:
+
+```bash
+cd swebench-test
+docker build -t swebench-test .
+```
+
+Then run evaluation:
+```bash
+bun swebench/index.ts \
+  --evaluate-only ./results/2026-04-18-xxx \
+  --eval-method docker
+```
+
+If Python `swebench` package is not installed locally, the tool automatically falls back to Docker (if image exists).
 
 ### Manual Evaluation (Alternative)
 

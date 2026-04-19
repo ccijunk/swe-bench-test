@@ -17,6 +17,13 @@ class InactivityError extends Error {
   }
 }
 
+export interface WorkerStats {
+  instanceId: string
+  eventCount: number
+  charCount: number
+  lastEventType: string
+}
+
 const MAX_RETRIES = 3
 
 interface Context {
@@ -115,13 +122,21 @@ async function startServer(dir: string, port: number): Promise<{ proc: Subproces
 }
 
 /** Wait for session completion */
-async function waitForCompletion(serverUrl: string, sessionId: string, timeout: number): Promise<void> {
+async function waitForCompletion(
+  serverUrl: string,
+  sessionId: string,
+  timeout: number,
+  instanceId: string,
+  onStats?: (stats: WorkerStats) => void,
+): Promise<void> {
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), timeout)
   const heartbeatWindowMs = 60000
 
   let lastActivityAt = Date.now()
   let sawHeartbeat = false
+  let eventCount = 0
+  let charCount = 0
 
   try {
     const response = await fetch(`${serverUrl}/event`, {
@@ -149,6 +164,17 @@ async function waitForCompletion(serverUrl: string, sessionId: string, timeout: 
           const event = JSON.parse(line.slice(5).trim())
           const eventType = event.type
           const now = Date.now()
+
+          const eventStr = JSON.stringify(event)
+          eventCount++
+          charCount += eventStr.length
+
+          onStats?.({
+            instanceId,
+            eventCount,
+            charCount,
+            lastEventType: event.type,
+          })
 
           if (eventType === "session.idle" && event.properties?.sessionID === sessionId) {
             return
@@ -216,6 +242,7 @@ async function attempt(
   config: RunConfig,
   port: number,
   startTime: number,
+  onStats?: (stats: WorkerStats) => void,
 ): Promise<{ result?: InstanceResult; error?: string; ctx?: Context }> {
   console.log(`[worker] Starting attempt for ${instance.instance_id}`)
   
@@ -282,7 +309,7 @@ async function attempt(
   try {
     const elapsed = Date.now() - startTime
     const remaining = config.timeout - elapsed
-    await waitForCompletion(url, session.id, remaining)
+    await waitForCompletion(url, session.id, remaining, instance.instance_id, onStats)
   } catch (error) {
     if (error instanceof InactivityError) {
       needsFollowUp = true
@@ -310,7 +337,7 @@ async function attempt(
     await sendFollowUp(url, session.id, followUp, remaining)
 
     try {
-      await waitForCompletion(url, session.id, remaining)
+      await waitForCompletion(url, session.id, remaining, instance.instance_id, onStats)
     } catch (error) {
       if (!(error instanceof InactivityError)) throw error
     }
@@ -330,6 +357,7 @@ export async function processInstance(
   instance: SWEInstance,
   config: RunConfig,
   port: number,
+  onStats?: (stats: WorkerStats) => void,
 ): Promise<InstanceResult> {
   const start = Date.now()
 
@@ -337,7 +365,7 @@ export async function processInstance(
     const retryPort = port + retry * 100
     console.log(`[worker] Attempt ${retry + 1}/${MAX_RETRIES} using port ${retryPort}`)
     
-    const { result, error, ctx } = await attempt(instance, config, retryPort, start).catch(async (e) => {
+    const { result, error, ctx } = await attempt(instance, config, retryPort, start, onStats).catch(async (e) => {
       const msg = e instanceof Error ? e.message : String(e)
       return { error: msg } as { error: string; ctx?: Context }
     })

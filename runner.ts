@@ -6,10 +6,34 @@ import path from "path"
 import fs from "fs/promises"
 import type { SWEInstance, RunConfig, InstanceResult, Checkpoint, Prediction } from "./types"
 import { loadDataset, filterCompleted } from "./dataset"
-import { processInstance } from "./worker"
+import { processInstance, type WorkerStats } from "./worker"
 import { generateReport } from "./report"
 
 const BASE_PORT = 14096
+
+const liveStats = new Map<string, { eventCount: number; charCount: number; lastEventType: string }>()
+let lastRenderAt = 0
+
+function renderLiveLine(): void {
+  const workers = Array.from(liveStats.entries())
+    .map(([instanceId, stats]) => `${instanceId}: e=${stats.eventCount} c=${stats.charCount} t=${stats.lastEventType}`)
+    .join(" | ")
+  process.stdout.write(`\r${workers}`)
+}
+
+function updateWorkerStats(stats: WorkerStats): void {
+  liveStats.set(stats.instanceId, {
+    eventCount: stats.eventCount,
+    charCount: stats.charCount,
+    lastEventType: stats.lastEventType,
+  })
+
+  const now = Date.now()
+  if (now - lastRenderAt >= 1000) {
+    renderLiveLine()
+    lastRenderAt = now
+  }
+}
 
 /** Generate unique run ID */
 function generateRunId(): string {
@@ -141,7 +165,9 @@ export async function run(config: RunConfig): Promise<void> {
   // Process single instance
   const processOne = async (instance: SWEInstance, idx: number): Promise<InstanceResult> => {
     const port = portPool[idx % portPool.length]
-    const result = await processInstance(instance, config, port)
+    const result = await processInstance(instance, config, port, updateWorkerStats)
+
+    liveStats.delete(instance.instance_id)
 
     results.push(result)
     completed.add(instance.instance_id)

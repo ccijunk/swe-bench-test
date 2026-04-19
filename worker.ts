@@ -180,7 +180,7 @@ async function waitForCompletion(
             return
           }
 
-          if (eventType === "heartbeat") {
+          if (eventType === "heartbeat" || eventType === "server.heartbeat") {
             sawHeartbeat = true
             if (now - lastActivityAt >= heartbeatWindowMs) {
               throw new InactivityError(`Only heartbeat events received for ${heartbeatWindowMs}ms`)

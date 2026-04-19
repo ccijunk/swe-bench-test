@@ -84,10 +84,10 @@ function showProgress(
   startTime: number,
 ): void {
   const elapsed = Date.now() - startTime
-  const rate = completed / (elapsed / 1000 / 60) // per minute
+  const rate = completed > 0 ? completed / (elapsed / 1000 / 60) : 0 // per minute
   const remaining = total - completed
   const eta = remaining > 0 && rate > 0 ? remaining / rate : 0
-  const percent = ((completed / total) * 100).toFixed(1)
+  const percent = total > 0 ? ((completed / total) * 100).toFixed(1) : "0.0"
 
   const workers = Array.from(liveStats.entries())
     .map(([instanceId, stats]) => {

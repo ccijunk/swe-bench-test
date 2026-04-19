@@ -146,7 +146,8 @@ async function waitForCompletion(serverUrl: string, sessionId: string, timeout: 
           try {
             const event = JSON.parse(line.slice(5).trim())
             eventCount++
-            console.log(`[worker] Event #${eventCount}: ${JSON.stringify(event).slice(0, 300)}`)
+            const eventStr = JSON.stringify(event)
+            console.log(`[worker] Event #${eventCount}: ${event.type} (${eventStr.length} chars)`)
             if (event.type === "session.idle" && event.properties?.sessionID === sessionId) {
               console.log(`[worker] Session ${sessionId} is idle - completion detected`)
               return
